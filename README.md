@@ -65,7 +65,8 @@ and `EMBEDDINGS_PROVIDER` (see `.env.example`).
 the title, retailer and price if given. Claude first scores fit against the profile, then returns the verdict,
 weighing fit, what the piece adds to the wardrobe, and value for money. If the photo is too unclear to judge, the
 analysis fails with the model's explanation instead of guessing. The prompts live in
-`src/server/ai/providers/claude.ts`. Wardrobe pieces are referenced as `W1`, `W2`…
+`src/server/ai/providers/claude.ts`. Test prompt changes with `npm run eval`, which runs a set of
+garment photos with expected verdicts (see `evals/README.md`). Wardrobe pieces are referenced as `W1`, `W2`…
 so the model can't invent ids, and every answer is validated against a Zod schema.
 
 **Background jobs:** tagging, analysis and try-on run after the request returns (`after()` in

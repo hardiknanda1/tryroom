@@ -8,7 +8,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "eval": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx evals/run.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
