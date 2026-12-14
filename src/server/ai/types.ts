@@ -82,6 +82,8 @@ export interface AnalysisProvider {
     candidates: WardrobeCandidate[];
     wardrobeSize: number;
     fit: GarmentFitReport | null;
+    /** What the user typed about the listing, if anything. */
+    listing?: { title?: string | null; retailer?: string | null; priceCents?: number | null };
   }): Promise<ProviderResult<PurchaseReport>>;
 }
 

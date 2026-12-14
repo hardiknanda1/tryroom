@@ -61,8 +61,11 @@ sample output and try-ons are saved until a key is added. Force a choice with `A
 and `EMBEDDINGS_PROVIDER` (see `.env.example`).
 
 **How a purchase is judged:** the candidate photo is embedded, the wardrobe is ranked by visual similarity, and the
-6 closest pieces plus a spread across other categories (up to 20) are sent to Claude with thumbnails. Claude
-first scores fit against the profile, then returns the verdict. Wardrobe pieces are referenced as `W1`, `W2`…
+6 closest pieces plus a spread across other categories (up to 20) are sent to Claude with thumbnails, along with
+the title, retailer and price if given. Claude first scores fit against the profile, then returns the verdict,
+weighing fit, what the piece adds to the wardrobe, and value for money. If the photo is too unclear to judge, the
+analysis fails with the model's explanation instead of guessing. The prompts live in
+`src/server/ai/providers/claude.ts`. Wardrobe pieces are referenced as `W1`, `W2`…
 so the model can't invent ids, and every answer is validated against a Zod schema.
 
 **Background jobs:** tagging, analysis and try-on run after the request returns (`after()` in
@@ -73,8 +76,8 @@ status columns already support it.
 **Adding a provider:** implement `AnalysisProvider`, `TryOnProvider` or `Embedder` from
 `src/server/ai/types.ts` and register it in `src/server/ai/index.ts`.
 
-**Cost notes:** each considered piece makes two Claude calls (fit, then verdict) at `high` effort; tagging uses
-`low` effort. Try-on uses FASHN credits per image. CLIP runs on your server; `onnxruntime-node` adds about 550 MB
+**Cost notes:** each considered piece makes two Claude calls: fit at `medium` effort and the verdict at `high`.
+Tagging uses `low`. Measure on your own photos before raising or lowering these. Try-on uses FASHN credits per image. CLIP runs on your server; `onnxruntime-node` adds about 550 MB
 to `node_modules`.
 
 ## Schema changes

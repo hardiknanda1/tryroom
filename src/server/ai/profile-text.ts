@@ -2,7 +2,7 @@ import type { Profile } from "@/server/db/schema";
 
 /** Plain-language summary of a profile, for prompts. Only includes what the user filled in. */
 export function describeProfile(p: Profile | null): string {
-  if (!p) return "The user has not filled in a profile yet.";
+  if (!p) return "They have not filled in a profile yet.";
   const lines: string[] = [];
   const m = p.measurements ?? {};
   const body = [
@@ -28,5 +28,5 @@ export function describeProfile(p: Profile | null): string {
   if (sizes.length) lines.push(`Sizes: ${sizes.join(", ")}.`);
   if (p.brands) lines.push(`Brands worn: ${p.brands}.`);
   if (p.budget) lines.push(`Typical spend per piece: ${p.budget}.`);
-  return lines.length ? lines.join("\n") : "The user has not filled in a profile yet.";
+  return lines.length ? lines.join("\n") : "They have not filled in a profile yet.";
 }

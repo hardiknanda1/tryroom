@@ -175,7 +175,7 @@ export function runConsiderationPipeline(considerationId: string) {
 
       const fit = await ai.analyzeGarmentFit({ image, profile });
       const fitReport = fit.status === "complete" ? fit.data : null;
-      const purchase = await ai.evaluatePurchase({ image, profile, candidates, wardrobeSize: wardrobe.length, fit: fitReport });
+      const purchase = await ai.evaluatePurchase({ image, profile, candidates, wardrobeSize: wardrobe.length, fit: fitReport, listing: c });
       const purchaseReport = purchase.status === "complete" ? purchase.data : null;
 
       set({
