@@ -1,9 +1,9 @@
 /**
- * The contract every AI provider must satisfy.
+ * The contracts every AI provider must satisfy.
  *
- * Nothing in the app talks to a model directly: pages and actions call
- * `getAiProvider()` and receive one of these. To plug in a real model, add a
- * file in ./providers implementing `AiProvider` and register it in ./index.ts.
+ * Nothing in the app talks to a model directly: pipelines call
+ * `getAnalysisProvider()`, `getTryOnProvider()` and `getEmbedder()` from
+ * ./index.ts and receive one of these. Each can be swapped independently.
  */
 import type { Profile, WardrobeItem } from "@/server/db/schema";
 
@@ -15,6 +15,7 @@ export type ImageInput = {
 
 /* ── 3 · Categorisation ── */
 export type GarmentTags = {
+  name: string;
   category: string;
   colour: string;
   pattern: string;
@@ -49,16 +50,20 @@ export type PurchaseReport = {
   newOutfitCount: number;
 };
 
-/* ── 5 · Try-on ── */
-export type TryOnResult =
-  | { status: "complete"; image: Buffer; mimeType: string }
-  | { status: "pending"; message: string };
+/** A wardrobe piece offered to the purchase evaluator, with its image similarity to the candidate. */
+export type WardrobeCandidate = {
+  item: WardrobeItem;
+  similarity: number | null; // cosine similarity of image embeddings, when available
+};
 
 export type ProviderResult<T> =
   | { status: "complete"; data: T }
   | { status: "pending"; message: string };
 
-export interface AiProvider {
+/** Thrown when a model declines or returns something unusable; the message is shown to the user. */
+export class AiError extends Error {}
+
+export interface AnalysisProvider {
   readonly name: string;
   /** True when results are illustrative rather than produced by a model. */
   readonly isSample: boolean;
@@ -73,13 +78,32 @@ export interface AiProvider {
   evaluatePurchase(input: {
     image: ImageInput;
     profile: Profile | null;
-    wardrobe: WardrobeItem[];
+    /** A shortlist of the wardrobe, most relevant first. `wardrobeSize` is the full count. */
+    candidates: WardrobeCandidate[];
+    wardrobeSize: number;
     fit: GarmentFitReport | null;
   }): Promise<ProviderResult<PurchaseReport>>;
+}
 
-  virtualTryOn(input: {
-    person: ImageInput;
-    garment: ImageInput;
-    profile: Profile | null;
-  }): Promise<TryOnResult>;
+/* ── 5 · Try-on ── */
+export type TryOnStart =
+  | { status: "started"; jobId: string }
+  | { status: "pending"; message: string };
+
+export type TryOnPoll =
+  | { status: "processing" }
+  | { status: "complete"; image: Buffer; mimeType: string }
+  | { status: "failed"; message: string };
+
+export interface TryOnProvider {
+  readonly name: string;
+  start(input: { person: ImageInput; garment: ImageInput; profile: Profile | null }): Promise<TryOnStart>;
+  poll(jobId: string): Promise<TryOnPoll>;
+}
+
+/* ── Image embeddings (similarity, duplicates, retrieval) ── */
+export interface Embedder {
+  readonly name: string;
+  /** Returns a unit-length vector, or null when embeddings are disabled. */
+  embed(image: ImageInput): Promise<number[] | null>;
 }

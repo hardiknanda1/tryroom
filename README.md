@@ -12,11 +12,14 @@ cp .env.example .env.local
 npm run dev        # http://localhost:3000
 ```
 
+Add `ANTHROPIC_API_KEY` and `FASHN_API_KEY` to `.env.local` to turn on the real models.
+
 The SQLite database (`data/`) migrates and seeds stylists on first request. Uploads go to `storage/`.
 
 ## Stack
 
-Next.js 15 (App Router, server actions) · React 19 · TypeScript · Tailwind v4 · Drizzle ORM + SQLite · Zod
+Next.js 15 (App Router, server actions) · React 19 · TypeScript · Tailwind v4 · Drizzle ORM + SQLite · Zod ·
+Anthropic SDK · Transformers.js · sharp
 
 ## Layout
 
@@ -33,7 +36,7 @@ src/
     room/[id]          video consultation room
     api/files/[...key] owner-only image serving
   server/
-    ai/                ← AI contract (types.ts) + providers (mock, none)
+    ai/                ← AI contracts (types.ts), Claude, FASHN, CLIP, sample providers
     pipelines.ts       runs AI jobs, persists results/status
     payments/          payment provider contract (mock; Stripe goes here)
     video/             video provider contract (mock; Daily/LiveKit/Twilio goes here)
@@ -43,22 +46,36 @@ src/
   lib/options.ts       shared vocabularies (body shapes, palette, categories…)
 ```
 
-## Plugging in AI
+## AI
 
-Implement `AiProvider` from `src/server/ai/types.ts`:
+| Feature | Provider | Key |
+| --- | --- | --- |
+| Wardrobe tagging (type, colour, pattern, style, season) | Claude (vision, structured output) | `ANTHROPIC_API_KEY` |
+| Fit analysis (proportions, colour, style) | Claude | `ANTHROPIC_API_KEY` |
+| Purchase verdict, pairings, duplicates | Claude, fed a wardrobe shortlist chosen by image embeddings | `ANTHROPIC_API_KEY` |
+| Image similarity | CLIP, run locally with Transformers.js | none (model downloads from Hugging Face on first use) |
+| Virtual try-on | FASHN `tryon-max` | `FASHN_API_KEY` |
 
-| Method | Feature |
-| --- | --- |
-| `categorizeGarment` | Auto-tag wardrobe uploads (type, colour, pattern, style) |
-| `analyzeGarmentFit` | Fit vs body proportions, skin tone, personal style |
-| `evaluatePurchase` | Pairings, duplicates, value, verdict |
-| `virtualTryOn` | Render the garment on the user's portrait |
+Providers are picked automatically from the keys in `.env.local`. With no keys, analysis shows clearly labelled
+sample output and try-ons are saved until a key is added. Force a choice with `AI_PROVIDER`, `TRYON_PROVIDER`
+and `EMBEDDINGS_PROVIDER` (see `.env.example`).
 
-Register it in `src/server/ai/index.ts` and set `AI_PROVIDER`. Any method can return `{ status: "pending" }`;
-jobs keep a `status` column, so moving the pipeline to a background queue needs no schema change.
+**How a purchase is judged:** the candidate photo is embedded, the wardrobe is ranked by visual similarity, and the
+6 closest pieces plus a spread across other categories (up to 20) are sent to Claude with thumbnails. Claude
+first scores fit against the profile, then returns the verdict. Wardrobe pieces are referenced as `W1`, `W2`…
+so the model can't invent ids, and every answer is validated against a Zod schema.
 
-`AI_PROVIDER=mock` (default) returns illustrative results so the UI can be reviewed; they are labelled as previews.
-`AI_PROVIDER=none` leaves every job pending.
+**Background jobs:** tagging, analysis and try-on run after the request returns (`after()` in
+`src/server/pipelines.ts`), and pages refresh until they finish. A job cut off by a server restart is marked
+failed (try-ons resume polling). For several server instances, move the pipelines to a queue worker; the
+status columns already support it.
+
+**Adding a provider:** implement `AnalysisProvider`, `TryOnProvider` or `Embedder` from
+`src/server/ai/types.ts` and register it in `src/server/ai/index.ts`.
+
+**Cost notes:** each considered piece makes two Claude calls (fit, then verdict) at `high` effort; tagging uses
+`low` effort. Try-on uses FASHN credits per image. CLIP runs on your server; `onnxruntime-node` adds about 550 MB
+to `node_modules`.
 
 ## Schema changes
 

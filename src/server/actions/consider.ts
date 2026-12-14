@@ -1,11 +1,12 @@
 "use server";
+import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { requireUser } from "@/server/auth/session";
 import { saveImage, storage, UploadError } from "@/server/storage";
-import { runConsiderationPipeline } from "@/server/pipelines";
+import { enqueue, runConsiderationPipeline, tagWardrobeItem } from "@/server/pipelines";
 import { newId } from "@/lib/id";
 import type { FormState } from "./types";
 
@@ -29,9 +30,10 @@ export async function createConsideration(_: FormState, form: FormData): Promise
       retailer: String(form.get("retailer") ?? "").trim() || null,
       url: String(form.get("url") ?? "").trim() || null,
       priceCents: Number.isFinite(price) ? Math.round(price * 100) : null,
+      status: "processing",
     })
     .run();
-  await runConsiderationPipeline(id);
+  after(enqueue(id, () => runConsiderationPipeline(id)));
   revalidatePath("/consider");
   redirect(`/consider/${id}`);
 }
@@ -40,7 +42,10 @@ export async function rerunConsideration(form: FormData) {
   const user = await requireUser();
   const id = String(form.get("id"));
   const c = db.select().from(schema.considerations).where(and(eq(schema.considerations.id, id), eq(schema.considerations.userId, user.id))).get();
-  if (c) await runConsiderationPipeline(c.id);
+  if (c) {
+    db.update(schema.considerations).set({ status: "processing", errorMessage: null }).where(eq(schema.considerations.id, c.id)).run();
+    after(enqueue(c.id, () => runConsiderationPipeline(c.id)));
+  }
   revalidatePath(`/consider/${id}`);
 }
 
@@ -67,7 +72,10 @@ export async function addConsiderationToWardrobe(form: FormData) {
   const key = `${user.id}/wardrobe/${newId()}.${c.imageKey.split(".").pop()}`;
   await storage.put(key, data.data, data.mimeType);
   const itemId = newId("itm_");
-  db.insert(schema.wardrobeItems).values({ id: itemId, userId: user.id, imageKey: key, name: c.title, brand: c.retailer }).run();
+  db.insert(schema.wardrobeItems)
+    .values({ id: itemId, userId: user.id, imageKey: key, name: c.title, brand: c.retailer, embedding: c.embedding, aiStatus: "pending" })
+    .run();
+  after(enqueue(itemId, () => tagWardrobeItem(itemId)));
   revalidatePath("/wardrobe");
   redirect(`/wardrobe/${itemId}`);
 }

@@ -8,6 +8,7 @@ import { VerdictMark } from "@/components/verdict";
 import { LocalTime } from "@/components/ui/local-time";
 import { money } from "@/lib/format";
 import { ConsiderForm } from "./consider-form";
+import { AutoRefresh } from "@/components/auto-refresh";
 
 export const metadata = { title: "Consider" };
 
@@ -25,6 +26,7 @@ export default async function ConsiderPage() {
       />
       <ConsiderForm wardrobeCount={wardrobeCount} />
 
+      {history.some((c) => c.status === "processing") && <AutoRefresh every={4000} />}
       {history.length > 0 && (
         <section className="rule mt-20 pt-10">
           <p className="label mb-6">Considered · {history.length}</p>
@@ -40,7 +42,7 @@ export default async function ConsiderPage() {
                   <span className="hidden truncate text-[13.5px] text-muted md:block">{c.retailer ?? "—"}</span>
                   <span className="hidden text-[13.5px] tabular-nums text-ink-2 md:block">{c.priceCents != null ? money(c.priceCents) : "—"}</span>
                   <span className="flex flex-col items-end gap-0.5 text-[13.5px]">
-                    <VerdictMark verdict={c.verdict} />
+                    <VerdictMark verdict={c.verdict} status={c.status} />
                     <span className="hidden text-[11.5px] text-muted md:block"><LocalTime ms={c.createdAt.getTime()} format="date" /></span>
                   </span>
                 </Link>

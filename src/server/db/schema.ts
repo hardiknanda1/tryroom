@@ -73,6 +73,7 @@ export const profiles = sqliteTable("profiles", {
 
 /* ───────────── 3 · Digital wardrobe ───────────── */
 
+/** manual: tagged by the user · pending: being tagged · complete: tagged by a model · failed: tagging failed */
 export type AiStatus = "manual" | "pending" | "complete" | "failed";
 
 export const wardrobeItems = sqliteTable(
@@ -93,6 +94,7 @@ export const wardrobeItems = sqliteTable(
     notes: text("notes"),
     aiStatus: text("ai_status").$type<AiStatus>().notNull().default("manual"),
     aiTags: text("ai_tags", { mode: "json" }).$type<GarmentTags | null>(),
+    embedding: text("embedding", { mode: "json" }).$type<number[] | null>(),
     createdAt: createdAt(),
   },
   (t) => [index("wardrobe_user_idx").on(t.userId)],
@@ -101,7 +103,8 @@ export const wardrobeItems = sqliteTable(
 /* ───────────── 2 + 4 · Considered pieces (fit analysis + purchase intelligence) ───────────── */
 
 export type Verdict = "buy" | "consider" | "skip";
-export type JobStatus = "pending" | "complete" | "failed";
+/** processing: a model is working on it · pending: waiting for a provider to be configured */
+export type JobStatus = "processing" | "pending" | "complete" | "failed";
 
 export const considerations = sqliteTable(
   "considerations",
@@ -119,6 +122,8 @@ export const considerations = sqliteTable(
     fitReport: text("fit_report", { mode: "json" }).$type<GarmentFitReport | null>(),
     purchaseReport: text("purchase_report", { mode: "json" }).$type<PurchaseReport | null>(),
     verdict: text("verdict").$type<Verdict | null>(),
+    embedding: text("embedding", { mode: "json" }).$type<number[] | null>(),
+    errorMessage: text("error_message"),
     provider: text("provider"),
     createdAt: createdAt(),
   },
@@ -139,6 +144,8 @@ export const tryOns = sqliteTable(
     wardrobeItemId: text("wardrobe_item_id"),
     status: text("status").$type<JobStatus>().notNull().default("pending"),
     resultKey: text("result_key"),
+    providerJobId: text("provider_job_id"),
+    errorMessage: text("error_message"),
     provider: text("provider"),
     createdAt: createdAt(),
   },

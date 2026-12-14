@@ -5,6 +5,7 @@ import { fileUrl } from "@/server/storage";
 import { PageHeader } from "@/components/ui/page-header";
 import { Plate } from "@/components/ui/plate";
 import { TryOnForm } from "./try-on-form";
+import { AutoRefresh } from "@/components/auto-refresh";
 
 export const metadata = { title: "Try on" };
 
@@ -23,6 +24,7 @@ export default async function TryOnPage() {
       />
       <TryOnForm portraitUrl={profile?.portraitKey ? fileUrl(profile.portraitKey) : null} wardrobe={wardrobe} />
 
+      {history.some((t) => t.status === "processing") && <AutoRefresh every={5000} />}
       {history.length > 0 && (
         <section className="rule mt-20 pt-10">
           <p className="label mb-8">Previous · {history.length}</p>
@@ -33,7 +35,7 @@ export default async function TryOnPage() {
                   <Plate src={fileUrl(t.resultKey ?? t.personKey)} className={`[&_img]:group-hover:scale-[1.03] ${t.resultKey ? "" : "[&_img]:opacity-45 [&_img]:grayscale"}`} />
                   <Plate src={fileUrl(t.garmentKey)} className="absolute right-2 bottom-2 w-1/3 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.4)]" />
                 </div>
-                <p className="mt-2.5 text-[12.5px] text-muted">{t.status === "complete" ? "Rendered" : t.status === "failed" ? "Failed" : "Awaiting render"}</p>
+                <p className="mt-2.5 text-[12.5px] text-muted">{{ complete: "Rendered", failed: "Failed", processing: "Rendering…", pending: "Awaiting a model" }[t.status]}</p>
               </Link>
             ))}
           </div>

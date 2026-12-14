@@ -6,8 +6,16 @@ export const VERDICT_COPY: Record<Verdict, { word: string; colour: string }> = {
   skip: { word: "Skip", colour: "var(--color-skip)" },
 };
 
-export function VerdictMark({ verdict, className = "" }: { verdict: Verdict | null; className?: string }) {
-  if (!verdict) return <span className={`text-muted ${className}`}>Pending</span>;
+export function VerdictMark({ verdict, status, className = "" }: { verdict: Verdict | null; status?: string; className?: string }) {
+  if (!verdict) {
+    const label = status === "processing" ? "Analysing" : status === "failed" ? "Failed" : "Pending";
+    return (
+      <span className={`inline-flex items-center gap-2 text-muted ${className}`}>
+        {status === "processing" && <span className="breathe size-1.5 rounded-full bg-ink" />}
+        {label}
+      </span>
+    );
+  }
   const v = VERDICT_COPY[verdict];
   return (
     <span className={`inline-flex items-center gap-2 ${className}`} style={{ color: v.colour }}>

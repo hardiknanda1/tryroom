@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Plate } from "@/components/ui/plate";
 import { colourHex } from "@/lib/options";
 import { AddPieces } from "./add-pieces";
+import { AutoRefresh } from "@/components/auto-refresh";
 
 export const metadata = { title: "Wardrobe" };
 
@@ -14,8 +15,9 @@ export default async function WardrobePage({ searchParams }: { searchParams: Pro
   const all = getWardrobe(user.id);
   const active = (await searchParams).c;
   const categories = [...new Set(all.map((i) => i.category).filter(Boolean))] as string[];
-  const items = active === "untagged" ? all.filter((i) => !i.category) : active ? all.filter((i) => i.category === active) : all;
-  const untagged = all.filter((i) => !i.category).length;
+  const items = active === "untagged" ? all.filter((i) => !i.category && i.aiStatus !== "pending") : active ? all.filter((i) => i.category === active) : all;
+  const untagged = all.filter((i) => !i.category && i.aiStatus !== "pending").length;
+  const tagging = all.filter((i) => i.aiStatus === "pending").length;
 
   return (
     <>
@@ -26,6 +28,7 @@ export default async function WardrobePage({ searchParams }: { searchParams: Pro
         aside={<AddPieces />}
       />
 
+      {tagging > 0 && <AutoRefresh every={3000} />}
       {all.length > 0 && (
         <nav className="rule flex flex-wrap gap-x-7 gap-y-2 py-5 text-[13.5px]">
           <FilterLink href="/wardrobe" active={!active}>All</FilterLink>
@@ -34,6 +37,12 @@ export default async function WardrobePage({ searchParams }: { searchParams: Pro
               {c} <span className="text-muted tabular-nums">{all.filter((i) => i.category === c).length}</span>
             </FilterLink>
           ))}
+          {tagging > 0 && (
+            <span className="ml-auto flex items-center gap-2 text-muted">
+              <span className="breathe size-1.5 rounded-full bg-ink" />
+              Tagging {tagging} {tagging === 1 ? "piece" : "pieces"}
+            </span>
+          )}
           {untagged > 0 && (
             <FilterLink href="/wardrobe?c=untagged" active={active === "untagged"}>
               Untagged <span className="text-muted tabular-nums">{untagged}</span>
@@ -49,11 +58,20 @@ export default async function WardrobePage({ searchParams }: { searchParams: Pro
               <Plate src={fileUrl(item.imageKey)} alt={item.name ?? ""} className="[&_img]:group-hover:scale-[1.03]" />
               <div className="mt-3 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-[14.5px]">{item.name ?? item.category ?? "Untitled"}</p>
-                  <p className="truncate text-[12.5px] text-muted">
-                    {[item.category && item.name ? item.category : null, item.pattern, item.style].filter(Boolean).join(" · ") ||
-                      (item.category ? "" : "Add details")}
-                  </p>
+                  {item.aiStatus === "pending" && !item.name ? (
+                    <>
+                      <p className="breathe h-[1.2em] w-2/3 bg-paper-3" />
+                      <p className="mt-1.5 text-[12.5px] text-muted">Tagging…</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="truncate text-[14.5px]">{item.name ?? item.category ?? "Untitled"}</p>
+                      <p className="truncate text-[12.5px] text-muted">
+                        {[item.category && item.name ? item.category : null, item.pattern, item.style].filter(Boolean).join(" · ") ||
+                          (item.category ? "" : "Add details")}
+                      </p>
+                    </>
+                  )}
                 </div>
                 {item.colour && <span className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: colourHex(item.colour) }} title={item.colour} />}
               </div>

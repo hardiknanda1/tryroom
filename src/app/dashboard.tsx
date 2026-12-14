@@ -100,7 +100,7 @@ export function Dashboard({ user }: { user: User }) {
                 <Link href={`/consider/${c.id}`} className="group flex items-center gap-6 py-3">
                   <Plate src={fileUrl(c.imageKey)} className="w-12 shrink-0" />
                   <span className="flex-1 text-[16px]">{c.title ?? "Untitled piece"}</span>
-                  <VerdictMark verdict={c.verdict} className="text-[13.5px]" />
+                  <VerdictMark verdict={c.verdict} status={c.status} className="text-[13.5px]" />
                 </Link>
               </li>
             ))}

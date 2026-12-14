@@ -1,4 +1,4 @@
-import type { AiProvider, GarmentFitReport, PurchaseReport } from "../types";
+import type { AnalysisProvider, GarmentFitReport, PurchaseReport } from "../types";
 
 /**
  * Deterministic sample output so every screen can be designed and reviewed
@@ -15,7 +15,7 @@ function seeded(key: string) {
   };
 }
 
-export const mockProvider: AiProvider = {
+export const mockProvider: AnalysisProvider = {
   name: "mock",
   isSample: true,
 
@@ -55,7 +55,8 @@ export const mockProvider: AiProvider = {
     return { status: "complete", data };
   },
 
-  async evaluatePurchase({ image, wardrobe, fit }) {
+  async evaluatePurchase({ image, candidates, fit }) {
+    const wardrobe = candidates.map((c) => c.item);
     const r = seeded(image.key + ":p");
     const shuffled = [...wardrobe].sort(() => r() - 0.5);
     const pairings = shuffled.slice(0, Math.min(4, shuffled.length)).map((w) => ({
@@ -100,10 +101,4 @@ export const mockProvider: AiProvider = {
     return { status: "complete", data };
   },
 
-  async virtualTryOn() {
-    return {
-      status: "pending",
-      message: "Try-on rendering needs an image model. The request is saved and will render once one is connected.",
-    };
-  },
 };
